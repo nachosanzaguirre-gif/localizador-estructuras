@@ -13,13 +13,13 @@
 <style>
 :root{
   --fondo:#020617;--panel:#0f172a;--panel2:#1e293b;--borde:#334155;--texto:#f1f5f9;--suave:#a9b8cc;
-  --cian:#22d3ee;--sobre-cian:#04222b;--verde:#4ade80;--naranja:#fdba74;--fondo-naranja:#3b1d06;--rojo:#fca5a5;
+  --cian:#22d3ee;--sobre-cian:#04222b;--naranja:#fdba74;--fondo-naranja:#3b1d06;--rojo:#fca5a5;
   --mono:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace;
   color-scheme:dark;font-family:system-ui,-apple-system,Roboto,"Segoe UI",Arial,sans-serif;font-size:17px
 }
 [data-tema=claro]{
   --fondo:#eef2f6;--panel:#fff;--panel2:#e2e8f0;--borde:#94a3b8;--texto:#0b1220;--suave:#3f4e63;
-  --cian:#155e75;--sobre-cian:#fff;--verde:#166534;--naranja:#8a3a08;--fondo-naranja:#ffedd5;--rojo:#991b1b;color-scheme:light
+  --cian:#155e75;--sobre-cian:#fff;--naranja:#8a3a08;--fondo-naranja:#ffedd5;--rojo:#991b1b;color-scheme:light
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -45,7 +45,7 @@ header{position:sticky;top:0;z-index:5;background:var(--fondo);border-bottom:1px
 .crece{flex:1;min-width:0}
 h1{font-size:1.12rem;margin:0}h2{font-size:1.12rem;margin:0}h3{font-size:1rem;margin:0}
 #buscador{margin-top:8px}
-.filtros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px}
+.filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
 .filtros select{padding:8px 6px;font-size:.88rem;text-overflow:ellipsis}
 .filtros select.activo{border-color:var(--cian);color:var(--cian);font-weight:700}
 main{padding:12px}
@@ -59,7 +59,7 @@ main{padding:12px}
 .meta{font-size:.87rem;color:var(--suave)}
 .marcas{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .marca{font-size:.82rem;font-weight:650;padding:3px 8px;border-radius:7px;background:var(--panel2)}
-.marca.ok{color:var(--verde)}.aviso{color:var(--naranja);background:var(--fondo-naranja)}
+.aviso{color:var(--naranja);background:var(--fondo-naranja)}
 .botones{display:flex;gap:8px;margin-top:11px}
 .botones>*{flex:1;min-width:0}.botones>.ico{flex:none}
 .detalle{border-top:1px solid var(--borde);margin-top:12px;padding-top:10px}
@@ -106,7 +106,6 @@ dialog::backdrop{background:#000a}
     <div class="filtros">
       <select id="fDistrito" aria-label="Filtrar por distrito"><option value="">Distrito</option></select>
       <select id="fBloque" aria-label="Filtrar por bloque"><option value="">Bloque</option></select>
-      <select id="fVisita" aria-label="Filtrar por visita"><option value="">Visita</option><option value="no">Sin visitar</option><option value="si">Visitadas</option></select>
     </div>
   </div>
 </div></header>
@@ -168,22 +167,20 @@ const icono = k => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${TRAZ
 /* ---------- Datos guardados en el teléfono ---------- */
 const objeto = v => v&&typeof v==="object"&&!Array.isArray(v)?v:{};
 const codigos = v => Array.isArray(v)?[...new Set(v)].filter(c=>POR_CODIGO.has(c)):[];
-const esFecha = v => typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
 const nuevoId = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 // Acepta también los datos de la versión anterior y descarta lo que no sea válido.
 function normaliza(bruto){
-  const s=objeto(bruto), r={overrides:{},visitas:{},route:codigos(s.route),guardadas:[],actual:null,tema:s.tema==="claro"?"claro":"oscuro"};
+  const s=objeto(bruto), r={overrides:{},notas:{},route:codigos(s.route),guardadas:[],actual:null,tema:s.tema==="claro"?"claro":"oscuro"};
   for(const [c,o] of Object.entries(objeto(s.overrides))){
     if(!POR_CODIGO.has(c)||!o||o.lat==null||o.lon==null)continue;
     const lat=+o.lat,lon=+o.lon;
     if(Math.abs(lat)<=90&&Math.abs(lon)<=180)r.overrides[c]={lat,lon};
   }
-  for(const [c,v] of Object.entries(objeto(s.visitas))){
-    if(!POR_CODIGO.has(c)||!v)continue;
-    const fecha=esFecha(v.fecha)?v.fecha:"",nota=typeof v.nota==="string"?v.nota.slice(0,2000):"";
-    if(fecha||nota)r.visitas[c]={fecha,nota};
-  }
+  // Las notas de la versión anterior estaban dentro de «visitas».
+  const viejas=Object.entries(objeto(s.visitas)).map(([c,v])=>[c,v&&v.nota]);
+  for(const [c,t] of [...viejas,...Object.entries(objeto(s.notas))])
+    if(POR_CODIGO.has(c)&&typeof t==="string"&&t)r.notas[c]=t.slice(0,2000);
   const ids=new Set();
   for(const g of Array.isArray(s.guardadas)?s.guardadas:[]){
     const cs=codigos(g&&g.codigos),nombre=String((g&&g.nombre)||"").trim().slice(0,60);
@@ -273,13 +270,6 @@ function posicion(opciones){
 /* ---------- Pantallas ---------- */
 let vista="lista",abierta=null,ocupado=false,instalable=null;
 const hoy=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
-const fechaEs=f=>f.split("-").reverse().join("/");
-const fecha=c=>(state.visitas[c]||{}).fecha||"";
-const nota=c=>(state.visitas[c]||{}).nota||"";
-function ponVisita(c,cambios){
-  const v={fecha:fecha(c),nota:nota(c),...cambios};
-  if(v.fecha||v.nota)state.visitas[c]=v;else delete state.visitas[c];
-}
 const corto=d=>d.replace(/^\d+\.-\s*/,"");
 
 for(const [id,k] of [["fDistrito","distrito"],["fBloque","bloque"]])
@@ -287,8 +277,7 @@ for(const [id,k] of [["fDistrito","distrito"],["fBloque","bloque"]])
 
 function marcas(x){
   const c=x.codigo,m=[];
-  if(fecha(c))m.push(`<span class="marca ok">Visitada <span class="mono">${fechaEs(fecha(c))}</span></span>`);
-  if(nota(c))m.push('<span class="marca">Con nota</span>');
+  if(state.notas[c])m.push('<span class="marca">Con nota</span>');
   if(state.overrides[c])m.push('<span class="marca">Llegada corregida</span>');
   else if(/^COORDENADA/.test(x.revisar))m.push('<span class="marca aviso">Revisar coordenada</span>');
   return m.length?`<div class="marcas">${m.join("")}</div>`:"";
@@ -298,18 +287,16 @@ function detalle(x){
   return `<div class="detalle">
     ${x.revisar?`<p class="aviso">${esc(x.revisar)}</p>`:""}
     <div class="botones" style="margin-top:0"><button type="button" data-act="mapa" data-c="${c}">Corregir llegada</button>${propia?`<button type="button" data-act="original" data-c="${c}">Usar la original</button>`:""}</div>
-    <label for="fecha-${c}">Fecha de la visita</label>
-    <div class="fila"><input type="date" class="mono" id="fecha-${c}" data-campo="fecha" data-c="${c}" value="${esc(fecha(x.codigo))}"><button type="button" data-act="hoy" data-c="${c}">Hoy</button></div>
     <label for="nota-${c}">Notas</label>
-    <textarea id="nota-${c}" rows="3" maxlength="2000" data-campo="nota" data-c="${c}" placeholder="Accesos, aparcamiento, observaciones">${esc(nota(x.codigo))}</textarea>
+    <textarea id="nota-${c}" rows="3" maxlength="2000" data-campo="nota" data-c="${c}" placeholder="Accesos, aparcamiento, observaciones">${esc(state.notas[x.codigo])}</textarea>
   </div>`;
 }
 function filtradas(){
-  const palabras=plano($("q").value).split(/\s+/).filter(Boolean),d=$("fDistrito").value,b=$("fBloque").value,v=$("fVisita").value;
-  return LISTA.filter(x=>palabras.every(p=>TEXTO.get(x.codigo).includes(p))&&(!d||x.distrito===d)&&(!b||x.bloque===b)&&(!v||(v==="si")===!!fecha(x.codigo)));
+  const palabras=plano($("q").value).split(/\s+/).filter(Boolean),d=$("fDistrito").value,b=$("fBloque").value;
+  return LISTA.filter(x=>palabras.every(p=>TEXTO.get(x.codigo).includes(p))&&(!d||x.distrito===d)&&(!b||x.bloque===b));
 }
 function vistaLista(){
-  const l=filtradas(),hay=$("q").value||$("fDistrito").value||$("fBloque").value||$("fVisita").value;
+  const l=filtradas(),hay=$("q").value||$("fDistrito").value||$("fBloque").value;
   return `<div class="fila barra"><span class="suave"><b class="mono">${l.length}</b> ${l.length===1?"estructura":"estructuras"}</span>${hay?'<button type="button" data-act="limpia">Quitar filtros</button>':""}</div>`+
   (l.map(x=>{
     const c=esc(x.codigo),i=state.route.indexOf(x.codigo),ab=abierta===x.codigo;
@@ -319,7 +306,7 @@ function vistaLista(){
       <div class="botones">
         <button type="button" class="${i>=0?"pri":""}" data-act="alterna" data-c="${c}" aria-pressed="${i>=0}">${i>=0?`Parada ${i+1} ✓`:"+ Ruta"}</button>
         <a class="btn" href="${esc(urlMaps([x.codigo]))}" target="_blank" rel="noopener">${icono("ir")}Navegar</a>
-        <button type="button" class="ico" data-act="abre" data-c="${c}" aria-expanded="${ab}" aria-label="Visita, notas y llegada de ${c}">${icono(ab?"sube":"baja")}</button>
+        <button type="button" class="ico" data-act="abre" data-c="${c}" aria-expanded="${ab}" aria-label="Notas y llegada de ${c}">${icono(ab?"sube":"baja")}</button>
       </div>${ab?detalle(x):""}</article>`;
   }).join("")||'<div class="vacio"><p>Ninguna estructura cumple estos filtros.</p></div>');
 }
@@ -352,7 +339,7 @@ function vistaGuardadas(){
     <div class="meta mono">${g.codigos.slice(0,6).map(esc).join(" ")}${g.codigos.length>6?" …":""}</div>
     <div class="botones"><button type="button" class="pri" data-act="carga" data-id="${g.id}">Cargar</button><button type="button" data-act="renombra" data-id="${g.id}">Renombrar</button><button type="button" class="ico peligro" data-act="borra" data-id="${g.id}" aria-label="Eliminar ${esc(g.nombre)}">${icono("quita")}</button></div></article>`).join("");
 }
-const resumen=s=>`${n(Object.keys(s.overrides).length,"llegada corregida","llegadas corregidas")}, ${n(Object.keys(s.visitas).length,"ficha de visita","fichas de visita")} y ${n(s.guardadas.length,"ruta guardada","rutas guardadas")}`;
+const resumen=s=>`${n(Object.keys(s.overrides).length,"llegada corregida","llegadas corregidas")}, ${n(Object.keys(s.notas).length,"nota","notas")} y ${n(s.guardadas.length,"ruta guardada","rutas guardadas")}`;
 function vistaMas(){
   const instalada=matchMedia("(display-mode: standalone)").matches;
   return `<section class="tarjeta"><h2>Copia de seguridad</h2>
@@ -366,7 +353,7 @@ function pinta(){
   $("vista").innerHTML=VISTAS[vista][2]();
   $("titulo").textContent=VISTAS[vista][1];
   $("buscador").hidden=vista!=="lista";
-  for(const id of ["fDistrito","fBloque","fVisita"])$(id).classList.toggle("activo",!!$(id).value);
+  for(const id of ["fDistrito","fBloque"])$(id).classList.toggle("activo",!!$(id).value);
   $("nav").innerHTML=Object.entries(VISTAS).map(([k,v])=>`<button type="button" data-act="ir" data-v="${k}" ${k===vista?'aria-current="page"':""}><span class="con">${icono(k)}${k==="ruta"&&state.route.length?`<span class="cuenta">${state.route.length}</span>`:""}</span>${v[0]}</button>`).join("");
 }
 function ve(v){vista=v;pinta();scrollTo(0,0);}
@@ -407,7 +394,7 @@ $("guardar").querySelector("form").addEventListener("submit",()=>{
 const ACCIONES={
   ir:d=>ve(d.v),
   cerrar:(d,b)=>b.closest("dialog").close(),
-  limpia(){for(const id of ["q","fDistrito","fBloque","fVisita"])$(id).value="";pinta();},
+  limpia(){for(const id of ["q","fDistrito","fBloque"])$(id).value="";pinta();},
   abre(d){abierta=abierta===d.c?null:d.c;pinta();},
   alterna(d){if(state.route.includes(d.c))cambia(`${d.c} fuera de la ruta.`,()=>quita(d.c));else cambia("",()=>state.route.push(d.c));},
   quita:d=>cambia(`${d.c} fuera de la ruta.`,()=>quita(d.c)),
@@ -425,7 +412,6 @@ const ACCIONES={
   renombra:d=>abreGuardar(state.guardadas.find(g=>g.id===d.id)),
   carga(d){const g=state.guardadas.find(x=>x.id===d.id);cambia(`«${g.nombre}» cargada.`,()=>{state.route=[...g.codigos];state.actual=g.id;vista="ruta";});scrollTo(0,0);},
   borra(d){const g=state.guardadas.find(x=>x.id===d.id);cambia(`«${g.nombre}» eliminada.`,()=>{state.guardadas=state.guardadas.filter(x=>x!==g);if(state.actual===g.id)state.actual=null;});},
-  hoy:d=>cambia("",()=>ponVisita(d.c,{fecha:hoy()})),
   original:d=>cambia("Llegada original restaurada.",()=>{delete state.overrides[d.c];}),
   mapa:d=>abreMapa(d.c),
   exporta(){
@@ -440,14 +426,11 @@ const ACCIONES={
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b&&!b.disabled)ACCIONES[b.dataset.act](b.dataset,b);});
 document.addEventListener("input",e=>{
   const d=e.target.dataset;if(d.campo!=="nota")return;
-  ponVisita(d.c,{nota:e.target.value});persist();
-});
-document.addEventListener("change",e=>{
-  const d=e.target.dataset;if(!d.campo)return;
-  if(d.campo==="fecha"){ponVisita(d.c,{fecha:e.target.value});persist();pinta();}
+  if(e.target.value)state.notas[d.c]=e.target.value;else delete state.notas[d.c];
+  persist();
 });
 $("q").addEventListener("input",()=>{pinta();scrollTo(0,0);});
-for(const id of ["fDistrito","fBloque","fVisita"])$(id).addEventListener("change",()=>{pinta();scrollTo(0,0);});
+for(const id of ["fDistrito","fBloque"])$(id).addEventListener("change",()=>{pinta();scrollTo(0,0);});
 $("fichero").addEventListener("change",async()=>{
   const f=$("fichero").files[0];if(!f)return;
   try{
