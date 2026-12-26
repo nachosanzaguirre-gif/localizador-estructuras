@@ -476,10 +476,11 @@ const ACCIONES={
     try{const p=await posicion({enableHighAccuracy:false,timeout:10000,maximumAge:60000});desde={lat:p.coords.latitude,lon:p.coords.longitude};}catch(e){}
     try{
       const resultado=await ordenaPorCarretera(seleccion,desde);
-      state.route=resultado.codigos;const ok=persist();
+      const antes=JSON.stringify(state);state.route=resultado.codigos;const ok=persist();
       datosRutaCarretera={firma:state.route.join("|"),km:resultado.distancia/1000,min:resultado.duracion/60,conOrigen:!!desde,fecha:Date.now()};
       ocupado=false;pinta();
-      aviso(ok?`Recorrido optimizado por carretera: ${(resultado.distancia/1000).toFixed(1)} km.`:"Recorrido calculado; no se pudo guardar en el teléfono.");
+      if(ok)aviso(`Recorrido optimizado por carretera: ${(resultado.distancia/1000).toFixed(1)} km.`,antes);
+      else aviso("Recorrido calculado, pero no se pudo guardar en el teléfono.");
     }catch(e){ocupado=false;pinta();aviso("No se pudo calcular la ruta por carretera. Se conserva el orden actual. "+(e.message||"Comprueba la conexión e inténtalo de nuevo."));}
   },
   guarda:()=>abreGuardar(),
