@@ -450,7 +450,7 @@ function abreMapa(c){
     marcador.on("dragend",()=>{const l=marcador.getLatLng();elige(l.lat,l.lng);});
     mapa.on("click",e=>elige(e.latlng.lat,e.latlng.lng));
   }
-  mapa.invalidateSize();mapa.setView([p.lat,p.lon],17);marcador.setLatLng([p.lat,p.lon]);
+  mapa.invalidateSize();mapa.setView([p.lat,p.lon],17,{animate:false});marcador.setLatLng([p.lat,p.lon]);
   textoMapa("Toca el punto donde quieres que te lleve «Navegar».");
 }
 $("mapa").addEventListener("close",()=>{codigoMapa=null;});
@@ -464,7 +464,8 @@ $("gps").addEventListener("click",async()=>{
   b.disabled=false;b.textContent="Estoy aquí";
   if(!p){textoMapa(ERROR_GPS[error.code]||ERROR_GPS[2],true);return;}
   const {latitude:lat,longitude:lon,accuracy}=p.coords,m=Math.round(accuracy),mala=m>25;
-  mapa.setView([lat,lon],18);
+  // Sin animación: Leaflet descarta un cambio de vista si aún hay otro en marcha.
+  mapa.setView([lat,lon],18,{animate:false});
   elige(lat,lon,`${lat.toFixed(6)}, ${lon.toFixed(6)} · ±${m} m${mala?". Poco preciso: ajusta el marcador.":""}`,mala);
 });
 $("mOriginal").addEventListener("click",()=>{
