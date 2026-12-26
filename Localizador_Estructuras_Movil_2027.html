@@ -372,6 +372,7 @@ function vistaMas(){
 }
 const VISTAS={lista:["Lista","Estructuras 2027",vistaLista],mapa:["Mapa","Mapa de estructuras",vistaMapa],ruta:["Ruta","Ruta actual",vistaRuta],guardadas:["Guardadas","Rutas guardadas",vistaGuardadas],mas:["Más","Ajustes y copia",vistaMas]};
 function pinta(){
+  if(vista==="mapa"&&mapaGeneral){mapaGeneral.remove();mapaGeneral=null;grupoMarcadores=null;lineaRuta=null;}
   $("vista").innerHTML=VISTAS[vista][2]();
   $("titulo").textContent=VISTAS[vista][1];
   $("buscador").hidden=vista!=="lista";$("titulo").hidden=vista==="lista";
@@ -386,7 +387,7 @@ function aplicaTema(){
 
 /* ---------- Acciones ---------- */
 function mueve(c,d){const i=state.route.indexOf(c),j=i+d;if(i<0||j<0||j>=state.route.length)return;[state.route[i],state.route[j]]=[state.route[j],state.route[i]];}
-function quita(c){state.route=state.route.filter(v=>v!==c);if(!state.route.length)state.actual=null;}
+function quita(c){state.route=state.route.filter(v=>v!==c);state.ejecucion.visitadas=state.ejecucion.visitadas.filter(v=>v!==c);state.ejecucion.omitidas=state.ejecucion.omitidas.filter(v=>v!==c);if(!state.route.length){state.actual=null;state.ejecucion={activa:false,visitadas:[],omitidas:[]};}}
 let renombrando=null,copia=null;
 function abreGuardar(g){
   renombrando=g||null;
