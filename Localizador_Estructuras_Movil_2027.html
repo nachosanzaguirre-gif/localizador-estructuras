@@ -301,6 +301,27 @@ function ordena(cs,desde){
   }
   return mejor.map(i=>cs[i]);
 }
+// Optimización real por red viaria mediante OSRM/OpenStreetMap.
+let datosRutaCarretera=null;
+async function ordenaPorCarretera(cs,desde){
+  if(cs.length+(desde?1:0)>100)throw new Error("El servicio gratuito admite como máximo 99 estructuras por cálculo con GPS (100 puntos en total). Divide la visita en rutas más pequeñas.");
+  const puntos=[];
+  if(desde)puntos.push(`${desde.lon},${desde.lat}`);
+  for(const c of cs){const p=coords(POR_CODIGO.get(c));puntos.push(`${p.lon},${p.lat}`);}
+  const origen=desde?"first":"any";
+  const url="https://router.project-osrm.org/trip/v1/driving/"+puntos.join(";")+"?roundtrip=false&source="+origen+"&destination=any&overview=false&steps=false";
+  const ctrl=new AbortController(),limite=setTimeout(()=>ctrl.abort(),25000);let respuesta;
+  try{respuesta=await fetch(url,{signal:ctrl.signal,cache:"no-store"});}
+  catch(e){if(e.name==="AbortError")throw new Error("El cálculo ha superado 25 segundos.");throw new Error("No hay conexión con el servicio de cálculo de carreteras.");}
+  finally{clearTimeout(limite);}
+  if(!respuesta.ok)throw new Error("El servicio de carreteras respondió con el error "+respuesta.status+".");
+  const datos=await respuesta.json();
+  if(datos.code!=="Ok"||!datos.trips?.length||!Array.isArray(datos.waypoints))throw new Error("El servicio no ha encontrado un recorrido válido para todas las estructuras.");
+  const orden=datos.waypoints.map((w,i)=>({i,orden:w.waypoint_index})).sort((a,b)=>a.orden-b.orden).map(x=>x.i);
+  const codigos=orden.filter(i=>!(desde&&i===0)).map(i=>cs[i-(desde?1:0)]);
+  if(codigos.length!==cs.length||new Set(codigos).size!==cs.length)throw new Error("La respuesta del servicio no contiene todas las paradas.");
+  return {codigos,distancia:datos.trips[0].distance,duracion:datos.trips[0].duration};
+}
 function posicion(opciones){
   return new Promise((ok,mal)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,mal,opciones):mal({code:0}));
 }
@@ -365,7 +386,9 @@ function vistaLista(){
 function vistaRuta(){
   const r=state.route;if(!r.length)return `<div class="vacio"><p>Todavía no hay paradas. Añádelas desde el mapa o la lista, o carga una ruta guardada.</p><button type="button" class="pri" data-act="ir" data-v="mapa">Abrir mapa</button></div>`;
   const g=state.guardadas.find(x=>x.id===state.actual),ej=state.ejecucion||{activa:false,visitadas:[],omitidas:[]},hechas=ej.visitadas.length+ej.omitidas.length,pendientes=r.filter(c=>!ej.visitadas.includes(c)&&!ej.omitidas.includes(c)),siguiente=pendientes[0];
-  let h=`<div class="barra">${g?`<h2>${esc(g.nombre)}</h2>`:""}<span class="suave"><b class="mono">${r.length}</b> paradas · <b class="mono">${largo(r).toFixed(1).replace(".",",")} km</b> en línea recta</span></div>
+  const calculo=datosRutaCarretera?.firma===r.join("|")?datosRutaCarretera:null;
+  const distancia=calculo?`<b class="mono">${calculo.km.toFixed(1).replace(".",",")} km</b> por carretera · aprox. ${Math.round(calculo.min)} min`:`<b class="mono">${largo(r).toFixed(1).replace(".",",")} km</b> en línea recta (orientativo)`;
+  let h=`<div class="barra">${g?`<h2>${esc(g.nombre)}</h2>`:""}<span class="suave"><b class="mono">${r.length}</b> paradas · ${distancia}</span></div>
   <div class="rejilla"><button type="button" data-act="ordena" ${ocupado||r.length<2?"disabled":""}>${ocupado?"Buscando GPS…":"Optimizar recorrido"}</button><button type="button" data-act="guarda">Guardar ruta</button></div>
   <section class="tarjeta"><h3>Seguimiento de la visita</h3><div class="fila"><b>${hechas} de ${r.length} completadas</b><span class="suave">${Math.round(hechas/r.length*100)} %</span></div><div class="progreso"><span style="width:${hechas/r.length*100}%"></span></div>
   ${ej.activa?`<p class="meta">Ruta en ejecución. ${siguiente?`Siguiente: <b>${esc(siguiente)}</b>`:"Todas las paradas están resueltas."}</p><div class="mapa-acciones"><button class="pri" data-act="navegaSiguiente" ${siguiente?"":"disabled"}>Navegar a la siguiente</button><button data-act="finaliza">Finalizar ruta</button></div>`:`<button class="pri" style="width:100%" data-act="inicia">Comenzar ruta</button>`}
@@ -381,7 +404,7 @@ function vistaRuta(){
 function vistaGuardadas(){
   if(!state.guardadas.length)return `<div class="vacio"><p>Aquí aparecerán las rutas que guardes para repetirlas.</p><button type="button" class="pri" data-act="ir" data-v="ruta">Ir a la ruta</button></div>`;
   return state.guardadas.map(g=>`<article class="tarjeta${g.id===state.actual?" enruta":""}"><h2>${esc(g.nombre)}</h2>
-    <div class="meta">${n(g.codigos.length,"parada","paradas")} · <span class="mono">${largo(g.codigos).toFixed(1).replace(".",",")} km</span> en línea recta</div>
+    <div class="meta">${n(g.codigos.length,"parada","paradas")} · <span class="mono">${largo(g.codigos).toFixed(1).replace(".",",")} km</span> orientativos en línea recta</div>
     <div class="meta mono">${g.codigos.slice(0,6).map(esc).join(" ")}${g.codigos.length>6?" …":""}</div>
     <div class="botones tres"><button type="button" class="pri" data-act="carga" data-id="${g.id}">${icono("ruta")}Cargar</button><button type="button" data-act="renombra" data-id="${g.id}">${icono("lapiz")}Nombre</button><button type="button" class="peligro" data-act="borra" data-id="${g.id}" aria-label="Eliminar ${esc(g.nombre)}">${icono("quita")}Eliminar</button></div></article>`).join("");
 }
@@ -394,7 +417,7 @@ function vistaMas(){
   ${instalada?"":`<section class="tarjeta"><h2>Icono en el móvil</h2>${instalable?'<p class="meta">Abre la aplicación desde la pantalla de inicio, sin la barra de Chrome.</p><div class="botones"><button type="button" class="pri" data-act="instala">Instalar</button></div>':'<p class="meta">En Chrome, abre el menú ⋮ y elige «Añadir a pantalla de inicio».</p>'}</section>`}
   <section class="tarjeta"><h2>Pantalla</h2><div class="botones"><button type="button" class="${state.modo==="claro"?"hecho":""}" data-act="modo" data-v="claro" aria-pressed="${state.modo==="claro"}">${icono("sol")}Clara</button><button type="button" class="${state.modo==="oscuro"?"hecho":""}" data-act="modo" data-v="oscuro" aria-pressed="${state.modo==="oscuro"}">${icono("luna")}Oscura</button></div></section>
   <section class="tarjeta"><h2>Diagnóstico de la aplicación</h2><p class="meta">Permite comprobar el mapa, el inventario y el almacenamiento de este móvil. Si se produce un fallo, el detalle aparecerá también en la parte superior.</p><div class="botones"><button type="button" class="pri" data-act="diagnostico">Comprobar ahora</button></div><pre id="resultadoDiagnostico" class="meta" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.78rem"></pre></section>
-  <section class="tarjeta"><h2>Sobre las rutas</h2><p class="meta">La optimización utiliza distancias en línea recta, no recorridos reales por carretera ni tráfico. La ruta se conserva completa en esta aplicación; Google Maps se abre para navegar a cada siguiente estructura y necesita conexión.</p></section>
+  <section class="tarjeta"><h2>Sobre las rutas</h2><p class="meta">La optimización calcula el orden y la distancia por carretera mediante OSRM y datos de OpenStreetMap. Los tiempos son estimaciones sin tráfico en tiempo real. Requiere conexión; el servicio público puede no estar disponible. Google Maps se abre para navegar a cada siguiente estructura.</p></section>
   <section class="tarjeta fila acerca"><img src="icons/icono-192.png" width="72" height="72" alt=""><div class="crece"><h2>Acerca de</h2><p class="meta">Localizador de estructuras 2027<br>Autor: <b>Nacho Sanz</b></p></div></section>`;
 }
 const VISTAS={lista:["Lista","Estructuras 2027",vistaLista],mapa:["Mapa","Mapa de estructuras",vistaMapa],ruta:["Ruta","Ruta actual",vistaRuta],guardadas:["Guardadas","Rutas guardadas",vistaGuardadas],mas:["Más","Ajustes y copia",vistaMas]};
@@ -448,11 +471,16 @@ const ACCIONES={
   baja:d=>cambia("",()=>mueve(d.c,1)),
   vacia:()=>cambia("Ruta vaciada.",()=>{state.route=[];state.actual=null;}),
   async ordena(){
-    ocupado=true;pinta();
-    let desde=null;
+    const seleccion=[...state.route];if(seleccion.length<2)return;
+    ocupado=true;pinta();let desde=null;
     try{const p=await posicion({enableHighAccuracy:false,timeout:10000,maximumAge:60000});desde={lat:p.coords.latitude,lon:p.coords.longitude};}catch(e){}
-    ocupado=false;
-    cambia(desde?"Ruta ordenada desde tu posición.":"Ordenada sin tu posición: no se pudo obtener.",()=>{state.route=ordena(state.route,desde);});
+    try{
+      const resultado=await ordenaPorCarretera(seleccion,desde);
+      state.route=resultado.codigos;const ok=persist();
+      datosRutaCarretera={firma:state.route.join("|"),km:resultado.distancia/1000,min:resultado.duracion/60,conOrigen:!!desde,fecha:Date.now()};
+      ocupado=false;pinta();
+      aviso(ok?`Recorrido optimizado por carretera: ${(resultado.distancia/1000).toFixed(1)} km.`:"Recorrido calculado; no se pudo guardar en el teléfono.");
+    }catch(e){ocupado=false;pinta();aviso("No se pudo calcular la ruta por carretera. Se conserva el orden actual. "+(e.message||"Comprueba la conexión e inténtalo de nuevo."));}
   },
   guarda:()=>abreGuardar(),
   renombra:d=>abreGuardar(state.guardadas.find(g=>g.id===d.id)),
