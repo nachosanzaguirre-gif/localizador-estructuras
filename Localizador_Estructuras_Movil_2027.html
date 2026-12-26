@@ -130,8 +130,8 @@ dialog::backdrop{background:#000a}
   <div class="zona fila"><h2 class="crece" id="mTitulo"></h2><button type="button" data-act="cerrar">Cerrar</button></div>
   <div id="lienzo"></div>
   <div class="zona pie">
-    <div id="coordenadas" class="mono" role="status"></div>
-    <div class="botones"><button type="button" id="mOriginal">Usar la original</button><button type="button" id="gps">Mi ubicación</button><button type="button" class="pri" id="mGuardar">Guardar punto</button></div>
+    <div id="coordenadas" role="status"></div>
+    <div class="botones"><button type="button" id="mOriginal">Volver a la original</button><button type="button" id="gps">Estoy aquí</button><button type="button" class="pri" id="mGuardar">Guardar ubicación</button></div>
   </div>
 </div></dialog>
 <input type="file" id="fichero" accept=".json,application/json" hidden>
@@ -283,7 +283,7 @@ for(const [id,k] of [["fDistrito","distrito"],["fBloque","bloque"]])
 
 function marcas(x){
   const c=x.codigo,m=[];
-  if(state.overrides[c])m.push('<span class="marca">Llegada corregida</span>');
+  if(state.overrides[c])m.push('<span class="marca">Ubicación cambiada</span>');
   return m.length?`<div class="marcas">${m.join("")}</div>`:"";
 }
 function filtradas(){
@@ -301,7 +301,7 @@ function vistaLista(){
       <div class="botones tres">
         <button type="button" class="${i>=0?"hecho":"pri"}" data-act="alterna" data-c="${c}" aria-pressed="${i>=0}">${icono(i>=0?"ok":"mas1")}${i>=0?`Parada ${i+1}`:"A la ruta"}</button>
         <a class="btn" href="${esc(urlMaps([x.codigo]))}" target="_blank" rel="noopener">${icono("ir")}Navegar</a>
-        <button type="button" data-act="mapa" data-c="${c}" aria-label="Corregir la llegada de ${c}">${icono("punto")}Llegada</button>
+        <button type="button" data-act="mapa" data-c="${c}" aria-label="Cambiar la ubicación de ${c}">${icono("punto")}<span>Cambiar<br>ubicación</span></button>
       </div></article>`;
   }).join("")||'<div class="vacio"><p>Ninguna estructura cumple estos filtros.</p></div>');
 }
@@ -333,7 +333,7 @@ function vistaGuardadas(){
     <div class="meta mono">${g.codigos.slice(0,6).map(esc).join(" ")}${g.codigos.length>6?" …":""}</div>
     <div class="botones tres"><button type="button" class="pri" data-act="carga" data-id="${g.id}">${icono("ruta")}Cargar</button><button type="button" data-act="renombra" data-id="${g.id}">${icono("lapiz")}Nombre</button><button type="button" class="peligro" data-act="borra" data-id="${g.id}" aria-label="Eliminar ${esc(g.nombre)}">${icono("quita")}Eliminar</button></div></article>`).join("");
 }
-const resumen=s=>`${n(Object.keys(s.overrides).length,"llegada corregida","llegadas corregidas")} y ${n(s.guardadas.length,"ruta guardada","rutas guardadas")}`;
+const resumen=s=>`${n(Object.keys(s.overrides).length,"ubicación cambiada","ubicaciones cambiadas")} y ${n(s.guardadas.length,"ruta guardada","rutas guardadas")}`;
 function vistaMas(){
   const instalada=matchMedia("(display-mode: standalone)").matches;
   return `<section class="tarjeta"><h2>Copia de seguridad</h2>
@@ -431,7 +431,7 @@ $("fichero").addEventListener("change",async()=>{
 addEventListener("storage",e=>{if(e.key===STORE_KEY){state=lee();cierraAviso();aplicaTema();pinta();}});
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();instalable=e;if(vista==="mas")pinta();});
 
-/* ---------- Mapa para corregir la llegada ---------- */
+/* ---------- Mapa para cambiar a dónde lleva «Navegar» ---------- */
 let mapa=null,marcador=null,codigoMapa=null,elegido=null;
 function textoMapa(t,alerta){$("coordenadas").textContent=t;$("coordenadas").classList.toggle("aviso",!!alerta);}
 function elige(lat,lon,texto,alerta){
@@ -439,8 +439,8 @@ function elige(lat,lon,texto,alerta){
   textoMapa(texto||`${lat.toFixed(6)}, ${lon.toFixed(6)}`,alerta);
 }
 function abreMapa(c){
-  codigoMapa=c;elegido=null;$("mOriginal").hidden=!state.overrides[c];$("mGuardar").disabled=true;$("mTitulo").textContent=`Llegada · ${c}`;
-  $("mapa").showModal();$("gps").disabled=!window.L;$("gps").textContent="Mi ubicación";
+  codigoMapa=c;elegido=null;$("mOriginal").hidden=!state.overrides[c];$("mGuardar").disabled=true;$("mTitulo").textContent=`Ubicación de ${c}`;
+  $("mapa").showModal();$("gps").disabled=!window.L;$("gps").textContent="Estoy aquí";
   if(!window.L){textoMapa("No se pudo cargar el mapa. Comprueba la conexión.",true);return;}
   const p=coords(POR_CODIGO.get(c));
   if(!mapa){
@@ -451,7 +451,7 @@ function abreMapa(c){
     mapa.on("click",e=>elige(e.latlng.lat,e.latlng.lng));
   }
   mapa.invalidateSize();mapa.setView([p.lat,p.lon],17);marcador.setLatLng([p.lat,p.lon]);
-  textoMapa("Toca el mapa o arrastra el marcador.");
+  textoMapa("Toca el punto donde quieres que te lleve «Navegar».");
 }
 $("mapa").addEventListener("close",()=>{codigoMapa=null;});
 const ERROR_GPS={0:"Este navegador no ofrece la ubicación.",1:"Ubicación denegada. Revisa el permiso de Chrome en Android.",2:"No se pudo obtener la posición. Activa la ubicación del móvil.",3:"La búsqueda ha tardado demasiado. Inténtalo al aire libre."};
@@ -461,7 +461,7 @@ $("gps").addEventListener("click",async()=>{
   try{p=await posicion({enableHighAccuracy:true,timeout:20000,maximumAge:0});}
   catch(e){error=e;if(e.code>1)try{p=await posicion({enableHighAccuracy:false,timeout:10000,maximumAge:0});}catch(e2){error=e2;}}
   if(codigoMapa!==c)return; // Se cerró el mapa o se abrió otra estructura mientras tanto.
-  b.disabled=false;b.textContent="Mi ubicación";
+  b.disabled=false;b.textContent="Estoy aquí";
   if(!p){textoMapa(ERROR_GPS[error.code]||ERROR_GPS[2],true);return;}
   const {latitude:lat,longitude:lon,accuracy}=p.coords,m=Math.round(accuracy),mala=m>25;
   mapa.setView([lat,lon],18);
@@ -469,12 +469,12 @@ $("gps").addEventListener("click",async()=>{
 });
 $("mOriginal").addEventListener("click",()=>{
   const c=codigoMapa;$("mapa").close();
-  cambia(`Llegada original de ${c} restaurada.`,()=>{delete state.overrides[c];});
+  cambia(`${c}: ubicación original.`,()=>{delete state.overrides[c];});
 });
 $("mGuardar").addEventListener("click",()=>{
   if(!codigoMapa||!elegido)return;
   const c=codigoMapa,p=elegido;$("mapa").close();
-  cambia(`Llegada de ${c} guardada.`,()=>{state.overrides[c]=p;});
+  cambia(`${c}: ubicación guardada.`,()=>{state.overrides[c]=p;});
 });
 
 if(state.route.length)vista="ruta";
