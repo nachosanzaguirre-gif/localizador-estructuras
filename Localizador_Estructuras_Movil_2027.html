@@ -44,18 +44,20 @@ header{position:sticky;top:0;z-index:5;background:var(--fondo);border-bottom:1px
 .fila{display:flex;align-items:center;gap:8px}
 .crece{flex:1;min-width:0}
 h1{font-size:1.25rem;margin:0;padding:6px 0}h2{font-size:1.2rem;margin:0}h3{font-size:1.12rem;margin:0}
-.filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
-.filtros select{padding:8px 10px;font-size:1rem;text-overflow:ellipsis}
+.filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:7px}
+#buscador input,.filtros select{min-height:48px}
+.filtros select{padding:6px 10px;font-size:1rem;text-overflow:ellipsis}
 .filtros select.activo{border-color:var(--cian);color:var(--cian);font-weight:700}
-main{padding:12px}
-.barra{min-height:34px;margin-bottom:8px;justify-content:space-between;font-size:1rem}
+main{padding:8px 10px}
+.barra{min-height:28px;margin-bottom:6px;justify-content:space-between;font-size:1rem}
 .barra button{min-height:46px;padding:5px 12px}
 
-.tarjeta{background:var(--panel);border:1px solid var(--borde);border-radius:16px;padding:13px;margin-bottom:10px}
+.tarjeta{background:var(--panel);border:1px solid var(--borde);border-radius:14px;padding:10px 11px;margin-bottom:8px}
 .tarjeta.enruta{border-color:var(--verde);box-shadow:inset 6px 0 0 var(--verde)}
-.codigo{font-family:var(--mono);font-weight:800;font-size:1.2rem;color:var(--cian)}
-.nombre{font-size:1.1rem;font-weight:650;margin:3px 0;overflow-wrap:anywhere}
-.meta{font-size:.95rem;color:var(--suave)}
+.codigo{font-family:var(--mono);font-weight:800;font-size:1.1rem;color:var(--cian)}
+.linea{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}
+.nombre{font-size:1.02rem;font-weight:650;line-height:1.25;margin:1px 0 0;overflow-wrap:anywhere}
+.meta{font-size:.88rem;color:var(--suave)}
 .marcas{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .marca{font-size:.88rem;font-weight:650;padding:3px 8px;border-radius:7px;background:var(--panel2)}
 .aviso{color:var(--naranja);background:var(--fondo-naranja)}
@@ -63,7 +65,9 @@ main{padding:12px}
 .botones>*{flex:1;min-width:0}.botones>.ico{flex:none}
 /* Tres botones con texto por fila; si la letra es muy grande, pasan a la siguiente. */
 .tres{flex-wrap:wrap}
-.tres>*{flex:1 0 28%;min-width:max-content;flex-direction:column;gap:3px;min-height:66px;padding:6px 2px;font-size:.95rem}
+.tres{gap:6px;margin-top:8px}
+.tres>*{flex:1 0 28%;min-width:max-content;gap:4px;min-height:48px;padding:3px 4px;font-size:.92rem;line-height:1.15}
+.tres svg.i{width:20px;height:20px}
 .hecho{background:var(--fondo-verde);border-color:var(--verde);color:var(--verde)}
 .vacio{text-align:center;padding:38px 16px;color:var(--suave)}
 .vacio p{margin:0 0 14px}
@@ -71,8 +75,8 @@ main{padding:12px}
 .tramo{background:var(--panel);border:1px solid var(--borde);border-radius:16px;margin-bottom:12px;overflow:hidden}
 .tramo .cab{padding:12px;background:var(--panel2)}
 .tramo .cab .btn{width:100%;margin-top:9px;min-height:62px;font-size:1.1rem}
-.parada{padding:12px;border-top:1px solid var(--borde)}
-.num{flex:none;width:42px;height:42px;font-size:1.2rem;border-radius:10px;display:grid;place-items:center;background:var(--cian);color:var(--sobre-cian);font-family:var(--mono);font-weight:750}
+.parada{padding:10px 11px;border-top:1px solid var(--borde)}
+.num{flex:none;width:36px;height:36px;font-size:1.1rem;border-radius:10px;display:grid;place-items:center;background:var(--cian);color:var(--sobre-cian);font-family:var(--mono);font-weight:750}
 .parada .fila{align-items:flex-start}
 .rejilla{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 
@@ -131,7 +135,7 @@ dialog::backdrop{background:#000a}
   <div id="lienzo"></div>
   <div class="zona pie">
     <div id="coordenadas" role="status"></div>
-    <div class="botones"><button type="button" id="mOriginal">Volver a la original</button><button type="button" id="gps">Estoy aquí</button><button type="button" class="pri" id="mGuardar">Marcar en mapa y guardar</button></div>
+    <div class="botones"><button type="button" id="mOriginal">Volver a la original</button><button type="button" id="gps">Mi ubicación</button><button type="button" class="pri" id="mGuardar">Marcar en mapa y guardar</button></div>
   </div>
 </div></dialog>
 <input type="file" id="fichero" accept=".json,application/json" hidden>
@@ -157,7 +161,6 @@ const TRAZOS = {
   guardadas:'<path d="M6 3h12v18l-6-4-6 4z"/>',
   mas:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   ir:'<path d="M3 11 21 3l-8 18-2-8z"/>',
-  punto:'<path d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   sube:'<path d="m6 15 6-6 6 6"/>',baja:'<path d="m6 9 6 6 6-6"/>',quita:'<path d="M6 6l12 12M18 6 6 18"/>',
   mas1:'<path d="M12 5v14M5 12h14"/>',ok:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   lapiz:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
@@ -296,12 +299,12 @@ function vistaLista(){
   (l.map(x=>{
     const c=esc(x.codigo),i=state.route.indexOf(x.codigo);
     return `<article class="tarjeta${i>=0?" enruta":""}">
-      <div class="codigo">${c}</div><div class="nombre">${esc(x.nombre)}</div>
-      <div class="meta">${esc(corto(x.distrito))} · Bloque ${esc(x.bloque)}</div>${marcas(x)}
+      <div class="linea"><span class="codigo">${c}</span><span class="meta">${esc(corto(x.distrito))} · ${esc(x.bloque)}</span></div>
+      <div class="nombre">${esc(x.nombre)}</div>${marcas(x)}
       <div class="botones tres">
-        <button type="button" class="${i>=0?"hecho":"pri"}" data-act="alterna" data-c="${c}" aria-pressed="${i>=0}">${icono(i>=0?"ok":"mas1")}${i>=0?`Parada ${i+1}`:"A la ruta"}</button>
+        <button type="button" class="${i>=0?"hecho":"pri"}" data-act="alterna" data-c="${c}" aria-pressed="${i>=0}">${icono(i>=0?"ok":"mas1")}${i>=0?`Parada ${i+1}`:"Ruta"}</button>
         <a class="btn" href="${esc(urlMaps([x.codigo]))}" target="_blank" rel="noopener">${icono("ir")}Navegar</a>
-        <button type="button" data-act="mapa" data-c="${c}" aria-label="Cambiar la ubicación de ${c}">${icono("punto")}<span>Cambiar<br>ubicación</span></button>
+        <button type="button" data-act="mapa" data-c="${c}" aria-label="Cambiar la ubicación de ${c}"><span>Cambiar<br>ubicación</span></button>
       </div></article>`;
   }).join("")||'<div class="vacio"><p>Ninguna estructura cumple estos filtros.</p></div>');
 }
@@ -317,7 +320,7 @@ function vistaRuta(){
       <a class="btn pri" href="${esc(urlMaps(cs))}" target="_blank" rel="noopener">${icono("ir")}Abrir tramo ${t+1} en Maps</a></div>`;
     cs.forEach((c,k)=>{
       const x=POR_CODIGO.get(c),i=t*POR_TRAMO+k,e=esc(c);
-      h+=`<div class="parada"><div class="fila"><span class="num">${i+1}</span><div class="crece"><div class="codigo">${e}</div><div class="nombre">${esc(x.nombre)}</div><div class="meta">${esc(corto(x.distrito))}</div>${marcas(x)}</div></div>
+      h+=`<div class="parada"><div class="fila"><span class="num">${i+1}</span><div class="crece"><div class="linea"><span class="codigo">${e}</span><span class="meta">${esc(corto(x.distrito))}</span></div><div class="nombre">${esc(x.nombre)}</div>${marcas(x)}</div></div>
         <div class="botones tres"><button type="button" data-act="sube" data-c="${e}" aria-label="Subir ${e}" ${i?"":"disabled"}>${icono("sube")}Subir</button>
         <button type="button" data-act="baja" data-c="${e}" aria-label="Bajar ${e}" ${i<r.length-1?"":"disabled"}>${icono("baja")}Bajar</button>
         <button type="button" class="peligro" data-act="quita" data-c="${e}" aria-label="Quitar ${e} de la ruta">${icono("quita")}Quitar</button></div></div>`;
@@ -440,7 +443,7 @@ function elige(lat,lon,texto,alerta){
 }
 function abreMapa(c){
   codigoMapa=c;elegido=null;$("mOriginal").hidden=!state.overrides[c];$("mTitulo").textContent=`Ubicación de ${c}`;
-  $("mapa").showModal();$("gps").disabled=!window.L;$("gps").textContent="Estoy aquí";
+  $("mapa").showModal();$("gps").disabled=!window.L;$("gps").textContent="Mi ubicación";
   if(!window.L){textoMapa("No se pudo cargar el mapa. Comprueba la conexión.",true);return;}
   const p=coords(POR_CODIGO.get(c));
   if(!mapa){
@@ -461,7 +464,7 @@ $("gps").addEventListener("click",async()=>{
   try{p=await posicion({enableHighAccuracy:true,timeout:20000,maximumAge:0});}
   catch(e){error=e;if(e.code>1)try{p=await posicion({enableHighAccuracy:false,timeout:10000,maximumAge:0});}catch(e2){error=e2;}}
   if(codigoMapa!==c)return; // Se cerró el mapa o se abrió otra estructura mientras tanto.
-  b.disabled=false;b.textContent="Estoy aquí";
+  b.disabled=false;b.textContent="Mi ubicación";
   if(!p){textoMapa(ERROR_GPS[error.code]||ERROR_GPS[2],true);return;}
   const {latitude:lat,longitude:lon,accuracy}=p.coords,m=Math.round(accuracy),mala=m>25;
   // Sin animación: Leaflet descarta un cambio de vista si aún hay otro en marcha.
@@ -474,7 +477,7 @@ $("mOriginal").addEventListener("click",()=>{
 });
 $("mGuardar").addEventListener("click",()=>{
   if(!codigoMapa||!window.L)return;
-  if(!elegido){textoMapa("Primero toca el punto en el mapa o pulsa «Estoy aquí».",true);return;}
+  if(!elegido){textoMapa("Primero toca el punto en el mapa o pulsa «Mi ubicación».",true);return;}
   const c=codigoMapa,p=elegido;$("mapa").close();
   cambia(`${c}: ubicación guardada.`,()=>{state.overrides[c]=p;});
 });
