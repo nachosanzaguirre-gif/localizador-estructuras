@@ -234,7 +234,6 @@ function urlMaps(cs){
   if(cs.length>1)u.searchParams.set("waypoints",cs.slice(0,-1).map(punto).join("|"));return u.href;
 }
 function urlDestino(c){const u=new URL("https://www.google.com/maps/dir/");u.searchParams.set("api","1");u.searchParams.set("destination",punto(c));u.searchParams.set("travelmode","driving");return u.href;}
-}
 function km(a,b){
   const r=Math.PI/180,p=(b.lat-a.lat)*r,q=(b.lon-a.lon)*r;
   return 12742*Math.asin(Math.sqrt(Math.sin(p/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(q/2)**2));
