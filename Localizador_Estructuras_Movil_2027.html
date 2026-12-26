@@ -196,7 +196,7 @@ function lee(){try{return normaliza(JSON.parse(localStorage.getItem(STORE_KEY)||
 let state=lee(),previo=null;
 // Un cambio nuevo anula el «Deshacer» pendiente, que si no borraría también ese cambio.
 function persist(){
-  previo=null;$("toast").hidden=true;
+  cierraAviso();
   try{localStorage.setItem(STORE_KEY,JSON.stringify(state));return true;}
   catch(e){aviso("El navegador no permite guardar los cambios. Revisa los permisos de almacenamiento.");return false;}
 }
@@ -206,11 +206,14 @@ let relojAviso;
 function aviso(texto,antes=null){
   previo=antes;
   const t=$("toast");t.firstElementChild.textContent=texto;t.lastElementChild.hidden=!antes;t.hidden=false;
-  clearTimeout(relojAviso);relojAviso=setTimeout(()=>{t.hidden=true;previo=null;},antes?9000:5000);
+  clearTimeout(relojAviso);relojAviso=setTimeout(cierraAviso,5000);
 }
+function cierraAviso(){clearTimeout(relojAviso);$("toast").hidden=true;previo=null;}
+// Android detiene los temporizadores al pasar a Google Maps: al salir, se cierra el aviso.
+document.addEventListener("visibilitychange",()=>{if(document.hidden)cierraAviso();});
 $("toast").lastElementChild.addEventListener("click",()=>{
   if(!previo)return;
-  state=normaliza(JSON.parse(previo));previo=null;$("toast").hidden=true;persist();aplicaTema();pinta();
+  state=normaliza(JSON.parse(previo));persist();aplicaTema();pinta();
 });
 // Hace un cambio, lo guarda y ofrece deshacerlo.
 function cambia(texto,fn){const antes=JSON.stringify(state);fn();const ok=persist();pinta();if(ok&&texto)aviso(texto,antes);}
@@ -346,7 +349,7 @@ function pinta(){
   for(const id of ["fDistrito","fBloque"])$(id).classList.toggle("activo",!!$(id).value);
   $("nav").innerHTML=Object.entries(VISTAS).map(([k,v])=>`<button type="button" data-act="ir" data-v="${k}" ${k===vista?'aria-current="page"':""}><span class="con">${icono(k)}${k==="ruta"&&state.route.length?`<span class="cuenta">${state.route.length}</span>`:""}</span>${v[0]}</button>`).join("");
 }
-function ve(v){vista=v;pinta();scrollTo(0,0);}
+function ve(v){cierraAviso();vista=v;pinta();scrollTo(0,0);}
 function aplicaTema(){
   document.documentElement.dataset.tema=state.tema;
   document.querySelector("meta[name=theme-color]").content=state.tema==="claro"?"#eef2f6":"#020617";
@@ -424,7 +427,7 @@ $("fichero").addEventListener("change",async()=>{
   }catch(e){aviso("Ese archivo no es una copia de esta aplicación.");}
 });
 // Si la aplicación está abierta también en una pestaña, ambas trabajan con los mismos datos.
-addEventListener("storage",e=>{if(e.key===STORE_KEY){state=lee();$("toast").hidden=true;previo=null;aplicaTema();pinta();}});
+addEventListener("storage",e=>{if(e.key===STORE_KEY){state=lee();cierraAviso();aplicaTema();pinta();}});
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();instalable=e;if(vista==="mas")pinta();});
 
 /* ---------- Mapa para corregir la llegada ---------- */
