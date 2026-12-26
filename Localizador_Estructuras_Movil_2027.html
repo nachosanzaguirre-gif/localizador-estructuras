@@ -77,12 +77,13 @@ main{padding:8px 10px}
 .tramo .cab{padding:12px;background:var(--panel2)}
 .tramo .cab .btn{width:100%;margin-top:9px;min-height:62px;font-size:1.1rem}
 .parada{padding:10px 11px;border-top:1px solid var(--borde)}
+#mapaGeneral{height:min(62vh,620px);min-height:360px;border:1px solid var(--borde);border-radius:14px;z-index:1;margin:8px 0 12px}.mapa-acciones{display:grid;grid-template-columns:1fr 1fr;gap:8px}.estado-parada{font-size:.82rem;font-weight:700;color:var(--suave)}.parada.visitada{opacity:.65}.parada.omitida{border-left:4px solid var(--naranja)}.progreso{height:10px;background:var(--panel2);border-radius:9px;overflow:hidden;margin:8px 0}.progreso span{display:block;height:100%;background:var(--verde)}.popup-mapa{min-width:190px}.popup-mapa button{width:100%;margin-top:6px;min-height:42px}
 .num{flex:none;width:36px;height:36px;font-size:1.1rem;border-radius:10px;display:grid;place-items:center;background:var(--cian);color:var(--sobre-cian);font-family:var(--mono);font-weight:750}
 .parada .fila{align-items:flex-start}
 .rejilla{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 
 nav{position:fixed;inset:auto 0 0;z-index:6;background:var(--panel);border-top:1px solid var(--borde);padding-bottom:env(safe-area-inset-bottom)}
-nav div{display:grid;grid-template-columns:repeat(4,1fr)}
+nav div{display:grid;grid-template-columns:repeat(5,1fr)}
 nav button{flex-direction:column;gap:2px;min-height:70px;padding:6px 1px;border:0;border-radius:0;background:none;color:var(--suave);font-size:.86rem}
 nav button[aria-current=page]{color:var(--cian);box-shadow:inset 0 5px 0 var(--cian);font-weight:800}
 nav .con{position:relative}
@@ -148,7 +149,7 @@ const $ = id => document.getElementById(id);
 // La clave no debe cambiar: en ella están las correcciones ya guardadas en los móviles.
 const STORE_KEY = "localizador_estructuras_2027_v2";
 // Google Maps admite 3 puntos intermedios en navegadores móviles: 3 + destino = 4 paradas.
-const POR_TRAMO = 4;
+const POR_TRAMO = Infinity;
 const POR_CODIGO = new Map(DATA.map(x=>[x.codigo,x]));
 const LISTA = [...DATA].sort((a,b)=>a.codigo.localeCompare(b.codigo,"es",{numeric:true}));
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -157,6 +158,7 @@ const TEXTO = new Map(DATA.map(x=>[x.codigo,plano([x.codigo,x.nombre,x.distrito,
 const n = (c,uno,varios) => `${c} ${c===1?uno:varios}`;
 
 const TRAZOS = {
+  mapa:'<path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/>',
   lista:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   ruta:'<circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M9 19h6a4 4 0 0 0 0-8H9a4 4 0 0 1 0-6h6"/>',
   guardadas:'<path d="M6 3h12v18l-6-4-6 4z"/>',
@@ -177,7 +179,7 @@ const nuevoId = () => Date.now().toString(36)+Math.random().toString(36).slice(2
 
 // Acepta también los datos de la versión anterior y descarta lo que no sea válido.
 function normaliza(bruto){
-  const s=objeto(bruto), r={overrides:{},notas:{},route:codigos(s.route),guardadas:[],actual:null,modo:s.modo==="oscuro"?"oscuro":"claro"};
+  const s=objeto(bruto), r={overrides:{},notas:{},route:codigos(s.route),guardadas:[],actual:null,modo:s.modo==="oscuro"?"oscuro":"claro",ejecucion:{activa:false,visitadas:[],omitidas:[]}};
   for(const [c,o] of Object.entries(objeto(s.overrides))){
     if(!POR_CODIGO.has(c)||!o||o.lat==null||o.lon==null)continue;
     const lat=+o.lat,lon=+o.lon;
@@ -196,6 +198,7 @@ function normaliza(bruto){
     ids.add(id);r.guardadas.push({id,nombre,codigos:cs});
   }
   if(ids.has(s.actual))r.actual=s.actual;
+  const ej=objeto(s.ejecucion);r.ejecucion={activa:!!ej.activa,visitadas:codigos(ej.visitadas).filter(c=>r.route.includes(c)),omitidas:codigos(ej.omitidas).filter(c=>r.route.includes(c)&&!ej.visitadas?.includes(c))};
   return r;
 }
 function lee(){try{return normaliza(JSON.parse(localStorage.getItem(STORE_KEY)||"{}"));}catch(e){return normaliza({});}}
@@ -228,11 +231,10 @@ function cambia(texto,fn){const antes=JSON.stringify(state);fn();const ok=persis
 function coords(x){const o=state.overrides[x.codigo];return o?{lat:o.lat,lon:o.lon}:{lat:x.lat,lon:x.lon};}
 const punto = c => {const p=coords(POR_CODIGO.get(c));return `${p.lat},${p.lon}`;};
 function urlMaps(cs){
-  const u=new URL("https://www.google.com/maps/dir/");
-  u.searchParams.set("api","1");u.searchParams.set("travelmode","driving");
-  u.searchParams.set("destination",punto(cs[cs.length-1]));
-  if(cs.length>1)u.searchParams.set("waypoints",cs.slice(0,-1).map(punto).join("|"));
-  return u.href;
+  const u=new URL("https://www.google.com/maps/dir/");u.searchParams.set("api","1");u.searchParams.set("travelmode","driving");u.searchParams.set("destination",punto(cs[cs.length-1]));
+  if(cs.length>1)u.searchParams.set("waypoints",cs.slice(0,-1).map(punto).join("|"));return u.href;
+}
+function urlDestino(c){const u=new URL("https://www.google.com/maps/dir/");u.searchParams.set("api","1");u.searchParams.set("destination",punto(c));u.searchParams.set("travelmode","driving");return u.href;}
 }
 function km(a,b){
   const r=Math.PI/180,p=(b.lat-a.lat)*r,q=(b.lon-a.lon)*r;
@@ -294,6 +296,31 @@ function filtradas(){
   const palabras=plano($("q").value).split(/\s+/).filter(Boolean),d=$("fDistrito").value,b=$("fBloque").value;
   return LISTA.filter(x=>palabras.every(p=>TEXTO.get(x.codigo).includes(p))&&(!d||x.distrito===d)&&(!b||x.bloque===b));
 }
+let mapaGeneral=null,grupoMarcadores=null,lineaRuta=null;
+function vistaMapa(){
+ const filtros=[...new Set(DATA.map(x=>x.tipo))].sort().map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join("");
+ return `<section class="tarjeta"><div class="fila"><b class="crece">Inventario cartográfico</b><span class="suave">${DATA.length} estructuras</span></div>
+ <input id="mapaQ" type="search" placeholder="Buscar código o nombre" aria-label="Buscar en el mapa">
+ <div class="rejilla"><select id="mapaTipo"><option value="">Todos los tipos</option>${filtros}</select><select id="mapaDistrito"><option value="">Todos los distritos</option>${[...new Set(DATA.map(x=>x.distrito))].sort().map(d=>`<option value="${esc(d)}">${esc(corto(d))}</option>`).join("")}</select></div>
+ <div class="mapa-acciones"><button data-act="gpsMapa">Mi ubicación</button><button class="pri" data-act="anadeVisibles">Añadir visibles a ruta</button></div></section>
+ <div id="mapaGeneral" aria-label="Mapa de estructuras"></div>
+ <p class="meta">Toca un marcador para consultar la estructura y añadirla o quitarla de la ruta. Los puntos de la ruta aparecen numerados.</p>
+ <button style="width:100%" data-act="ir" data-v="ruta">Ver ruta (${state.route.length})</button>`;
+}
+function dibujaMapa(){
+ if(vista!=="mapa"||!window.L)return;
+ const el=$("mapaGeneral");if(!el)return;
+ if(!mapaGeneral){mapaGeneral=L.map(el).setView([40.4168,-3.7038],11);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(mapaGeneral);}
+ mapaGeneral.invalidateSize();if(grupoMarcadores)grupoMarcadores.remove();grupoMarcadores=L.layerGroup().addTo(mapaGeneral);if(lineaRuta){lineaRuta.remove();lineaRuta=null;}
+ const q=plano($("mapaQ")?.value||""),tipo=$("mapaTipo")?.value||"",dist=$("mapaDistrito")?.value||"";
+ const visibles=LISTA.filter(x=>(!q||TEXTO.get(x.codigo).includes(q))&&(!tipo||x.tipo===tipo)&&(!dist||x.distrito===dist));
+ visibles.forEach(x=>{const p=coords(x),i=state.route.indexOf(x.codigo),color=i>=0?"#16a34a":"#2563eb";
+ const m=L.circleMarker([p.lat,p.lon],{radius:i>=0?9:6,color,fillColor:color,fillOpacity:.9,weight:2}).addTo(grupoMarcadores);
+ m.bindPopup(`<div class="popup-mapa"><b>${esc(x.codigo)}</b><br>${esc(x.nombre)}<br><small>${esc(corto(x.distrito))} · ${esc(x.tipo)}</small><br><b>${i>=0?"Parada "+(i+1):"No incluida en ruta"}</b><button data-act="alterna" data-c="${esc(x.codigo)}">${i>=0?"Quitar de ruta":"Añadir a ruta"}</button><a class="btn" style="width:100%;margin-top:5px" target="_blank" rel="noopener" href="${esc(urlDestino(x.codigo))}">Navegar</a><button data-act="mapa" data-c="${esc(x.codigo)}">Corregir ubicación</button></div>`);
+ });
+ if(state.route.length){const pts=state.route.map(c=>{const p=coords(POR_CODIGO.get(c));return[p.lat,p.lon];});lineaRuta=L.polyline(pts,{color:"#16a34a",weight:5,opacity:.85}).addTo(mapaGeneral);}
+ if(visibles.length&&!mapaGeneral._userMoved){const bounds=L.latLngBounds(visibles.map(x=>{const p=coords(x);return[p.lat,p.lon];}));if(bounds.isValid())mapaGeneral.fitBounds(bounds.pad(.08));}
+}
 function vistaLista(){
   const l=filtradas(),hay=$("q").value||$("fDistrito").value||$("fBloque").value;
   return `<div class="fila barra"><span class="suave"><b class="mono">${l.length}</b> ${l.length===1?"estructura":"estructuras"}</span>${hay?'<button type="button" data-act="limpia">Quitar filtros</button>':""}</div>`+
@@ -310,25 +337,20 @@ function vistaLista(){
   }).join("")||'<div class="vacio"><p>Ninguna estructura cumple estos filtros.</p></div>');
 }
 function vistaRuta(){
-  const r=state.route;
-  if(!r.length)return `<div class="vacio"><p>Todavía no hay paradas. Añádelas desde la lista o carga una ruta guardada.</p><button type="button" class="pri" data-act="ir" data-v="lista">Ver la lista</button></div>`;
-  const g=state.guardadas.find(x=>x.id===state.actual);
-  let h=`<div class="barra">${g?`<h2>${esc(g.nombre)}</h2>`:""}<span class="suave"><b class="mono">${r.length}</b> ${r.length===1?"parada":"paradas"} · <b class="mono">${largo(r).toFixed(1).replace(".",",")} km</b> en línea recta</span></div>
-    <div class="rejilla"><button type="button" data-act="ordena" ${ocupado||r.length<2?"disabled":""}>${ocupado?"Buscando posición…":"Ordenar por cercanía"}</button><button type="button" data-act="guarda">Guardar ruta</button></div>`;
-  for(let t=0;t*POR_TRAMO<r.length;t++){
-    const cs=r.slice(t*POR_TRAMO,(t+1)*POR_TRAMO);
-    h+=`<section class="tramo"><div class="cab"><h3>Tramo ${t+1} <span class="suave">· ${n(cs.length,"parada","paradas")}</span></h3>
-      <a class="btn pri" href="${esc(urlMaps(cs))}" target="_blank" rel="noopener">${icono("ir")}Abrir tramo ${t+1} en Maps</a></div>`;
-    cs.forEach((c,k)=>{
-      const x=POR_CODIGO.get(c),i=t*POR_TRAMO+k,e=esc(c);
-      h+=`<div class="parada"><div class="fila"><span class="num">${i+1}</span><div class="crece"><div class="linea"><span class="codigo">${e}</span><span class="meta">${esc(corto(x.distrito))}</span></div><div class="nombre">${esc(x.nombre)}</div>${marcas(x)}</div></div>
-        <div class="botones tres"><button type="button" data-act="sube" data-c="${e}" aria-label="Subir ${e}" ${i?"":"disabled"}>${icono("sube")}Subir</button>
-        <button type="button" data-act="baja" data-c="${e}" aria-label="Bajar ${e}" ${i<r.length-1?"":"disabled"}>${icono("baja")}Bajar</button>
-        <button type="button" class="peligro" data-act="quita" data-c="${e}" aria-label="Quitar ${e} de la ruta">${icono("quita")}Quitar</button></div></div>`;
-    });
-    h+="</section>";
-  }
-  return h+'<button type="button" class="peligro" style="width:100%" data-act="vacia">Vaciar ruta</button>';
+  const r=state.route;if(!r.length)return `<div class="vacio"><p>Todavía no hay paradas. Añádelas desde el mapa o la lista, o carga una ruta guardada.</p><button type="button" class="pri" data-act="ir" data-v="mapa">Abrir mapa</button></div>`;
+  const g=state.guardadas.find(x=>x.id===state.actual),ej=state.ejecucion||{activa:false,visitadas:[],omitidas:[]},hechas=ej.visitadas.length+ej.omitidas.length,pendientes=r.filter(c=>!ej.visitadas.includes(c)&&!ej.omitidas.includes(c)),siguiente=pendientes[0];
+  let h=`<div class="barra">${g?`<h2>${esc(g.nombre)}</h2>`:""}<span class="suave"><b class="mono">${r.length}</b> paradas · <b class="mono">${largo(r).toFixed(1).replace(".",",")} km</b> en línea recta</span></div>
+  <div class="rejilla"><button type="button" data-act="ordena" ${ocupado||r.length<2?"disabled":""}>${ocupado?"Buscando GPS…":"Optimizar recorrido"}</button><button type="button" data-act="guarda">Guardar ruta</button></div>
+  <section class="tarjeta"><h3>Seguimiento de la visita</h3><div class="fila"><b>${hechas} de ${r.length} completadas</b><span class="suave">${Math.round(hechas/r.length*100)} %</span></div><div class="progreso"><span style="width:${hechas/r.length*100}%"></span></div>
+  ${ej.activa?`<p class="meta">Ruta en ejecución. ${siguiente?`Siguiente: <b>${esc(siguiente)}</b>`:"Todas las paradas están resueltas."}</p><div class="mapa-acciones"><button class="pri" data-act="navegaSiguiente" ${siguiente?"":"disabled"}>Navegar a la siguiente</button><button data-act="finaliza">Finalizar ruta</button></div>`:`<button class="pri" style="width:100%" data-act="inicia">Comenzar ruta</button>`}
+  </section><div class="fila barra"><b>Orden de visita</b><button type="button" data-act="ir" data-v="mapa">Ver en mapa</button></div>`;
+  r.forEach((c,i)=>{const x=POR_CODIGO.get(c),e=esc(c),v=ej.visitadas.includes(c),o=ej.omitidas.includes(c);
+    h+=`<div class="parada ${v?"visitada":o?"omitida":""}"><div class="fila"><span class="num">${i+1}</span><div class="crece"><div class="linea"><span class="codigo">${e}</span><span class="estado-parada">${v?"VISITADA":o?"OMITIDA":"PENDIENTE"}</span><span class="meta">${esc(corto(x.distrito))}</span></div><div class="nombre">${esc(x.nombre)}</div>${marcas(x)}</div></div>
+    <div class="botones tres"><button data-act="sube" data-c="${e}" ${i?"":"disabled"}>↑ Subir</button><button data-act="baja" data-c="${e}" ${i<r.length-1?"":"disabled"}>↓ Bajar</button><button class="peligro" data-act="quita" data-c="${e}">Quitar</button></div>
+    ${ej.activa&&!v&&!o?`<div class="botones"><button class="hecho" data-act="visitada" data-c="${e}">✓ Visitada</button><button data-act="omite" data-c="${e}">Omitir</button></div>`:""}
+    <a class="btn" style="width:100%;margin-top:7px" href="${esc(urlDestino(c))}" target="_blank" rel="noopener">Navegar a esta estructura</a></div>`;
+  });
+  return h+'<button type="button" class="peligro" style="width:100%;margin-top:10px" data-act="vacia">Vaciar ruta</button>';
 }
 function vistaGuardadas(){
   if(!state.guardadas.length)return `<div class="vacio"><p>Aquí aparecerán las rutas que guardes para repetirlas.</p><button type="button" class="pri" data-act="ir" data-v="ruta">Ir a la ruta</button></div>`;
@@ -348,15 +370,15 @@ function vistaMas(){
   <section class="tarjeta"><h2>Sobre las rutas</h2><p class="meta">El orden se calcula con distancias en línea recta. No tiene en cuenta sentidos de circulación ni tráfico. Cada tramo sale de tu posición en ese momento y necesita conexión.</p></section>
   <section class="tarjeta fila acerca"><img src="icons/icono-192.png" width="72" height="72" alt=""><div class="crece"><h2>Acerca de</h2><p class="meta">Localizador de estructuras 2027<br>Autor: <b>Nacho Sanz</b></p></div></section>`;
 }
-const VISTAS={lista:["Lista","Estructuras 2027",vistaLista],ruta:["Ruta","Ruta actual",vistaRuta],guardadas:["Guardadas","Rutas guardadas",vistaGuardadas],mas:["Más","Ajustes y copia",vistaMas]};
+const VISTAS={lista:["Lista","Estructuras 2027",vistaLista],mapa:["Mapa","Mapa de estructuras",vistaMapa],ruta:["Ruta","Ruta actual",vistaRuta],guardadas:["Guardadas","Rutas guardadas",vistaGuardadas],mas:["Más","Ajustes y copia",vistaMas]};
 function pinta(){
   $("vista").innerHTML=VISTAS[vista][2]();
   $("titulo").textContent=VISTAS[vista][1];
   $("buscador").hidden=vista!=="lista";$("titulo").hidden=vista==="lista";
   for(const id of ["fDistrito","fBloque"])$(id).classList.toggle("activo",!!$(id).value);
-  $("nav").innerHTML=Object.entries(VISTAS).map(([k,v])=>`<button type="button" data-act="ir" data-v="${k}" ${k===vista?'aria-current="page"':""}><span class="con">${icono(k)}${k==="ruta"&&state.route.length?`<span class="cuenta">${state.route.length}</span>`:""}</span>${v[0]}</button>`).join("");
+  $("nav").innerHTML=Object.entries(VISTAS).map(([k,v])=>`<button type="button" data-act="ir" data-v="${k}" ${k===vista?'aria-current="page"':""}><span class="con">${icono(k)}${k==="ruta"&&state.route.length?`<span class="cuenta">${state.route.length}</span>`:""}</span>${v[0]}</button>`).join("");if(vista==="mapa")setTimeout(dibujaMapa,50);
 }
-function ve(v){cierraAviso();vista=v;pinta();scrollTo(0,0);}
+function ve(v){cierraAviso();vista=v;pinta();scrollTo(0,0);if(v==="mapa")setTimeout(dibujaMapa,80);}
 function aplicaTema(){
   document.documentElement.dataset.tema=state.modo;
   document.querySelector("meta[name=theme-color]").content=state.modo==="claro"?"#ffffff":"#020617";
@@ -392,7 +414,7 @@ const ACCIONES={
   ir:d=>ve(d.v),
   cerrar:(d,b)=>b.closest("dialog").close(),
   limpia(){for(const id of ["q","fDistrito","fBloque"])$(id).value="";pinta();},
-  alterna(d){if(state.route.includes(d.c))cambia(`${d.c} fuera de la ruta.`,()=>quita(d.c));else cambia("",()=>state.route.push(d.c));},
+  alterna(d){if(state.route.includes(d.c))cambia(`${d.c} fuera de la ruta.`,()=>quita(d.c));else cambia("",()=>state.route.push(d.c));if(vista==="mapa")setTimeout(dibujaMapa,80);},
   quita:d=>cambia(`${d.c} fuera de la ruta.`,()=>quita(d.c)),
   sube:d=>cambia("",()=>mueve(d.c,-1)),
   baja:d=>cambia("",()=>mueve(d.c,1)),
@@ -408,6 +430,13 @@ const ACCIONES={
   renombra:d=>abreGuardar(state.guardadas.find(g=>g.id===d.id)),
   carga(d){const g=state.guardadas.find(x=>x.id===d.id);cambia(`«${g.nombre}» cargada.`,()=>{state.route=[...g.codigos];state.actual=g.id;vista="ruta";});scrollTo(0,0);},
   borra(d){const g=state.guardadas.find(x=>x.id===d.id);cambia(`«${g.nombre}» eliminada.`,()=>{state.guardadas=state.guardadas.filter(x=>x!==g);if(state.actual===g.id)state.actual=null;});},
+  inicia(){cambia("Ruta iniciada.",()=>{state.ejecucion={activa:true,visitadas:[],omitidas:[]};});},
+  visitada(d){cambia(d.c+" marcada como visitada.",()=>{state.ejecucion.visitadas=codigos([...state.ejecucion.visitadas,d.c]);state.ejecucion.omitidas=state.ejecucion.omitidas.filter(c=>c!==d.c);});},
+  omite(d){cambia(d.c+" omitida.",()=>{state.ejecucion.omitidas=codigos([...state.ejecucion.omitidas,d.c]);});},
+  finaliza(){cambia("Ejecución finalizada.",()=>{state.ejecucion.activa=false;});},
+  navegaSiguiente(){const c=state.route.find(c=>!state.ejecucion.visitadas.includes(c)&&!state.ejecucion.omitidas.includes(c));if(c)window.open(urlDestino(c),"_blank","noopener");},
+  gpsMapa(){if(!mapaGeneral)return;posicion({enableHighAccuracy:true,timeout:15000,maximumAge:30000}).then(p=>{mapaGeneral.setView([p.coords.latitude,p.coords.longitude],15);mapaGeneral._userMoved=true;}).catch(()=>aviso("No se pudo obtener tu ubicación. Comprueba los permisos de Chrome."));},
+  anadeVisibles(){const q=plano($("mapaQ")?.value||""),t=$("mapaTipo")?.value||"",d=$("mapaDistrito")?.value||"";const cs=LISTA.filter(x=>(!q||TEXTO.get(x.codigo).includes(q))&&(!t||x.tipo===t)&&(!d||x.distrito===d)).map(x=>x.codigo);cambia(cs.length+" estructuras añadidas a la ruta.",()=>{state.route=codigos([...state.route,...cs]);});},
   mapa:d=>abreMapa(d.c),
   modo(d){state.modo=d.v;persist();aplicaTema();pinta();},
   exporta(){
@@ -422,6 +451,7 @@ const ACCIONES={
 document.addEventListener("click",e=>{const b=e.target.closest("[data-act]");if(b&&!b.disabled)ACCIONES[b.dataset.act](b.dataset,b);});
 $("q").addEventListener("keydown",e=>{if(e.key==="Enter")e.target.blur();}); // Oculta el teclado.
 $("q").addEventListener("input",()=>{pinta();scrollTo(0,0);});
+document.addEventListener("input",e=>{if(["mapaQ","mapaTipo","mapaDistrito"].includes(e.target.id))dibujaMapa();});document.addEventListener("change",e=>{if(["mapaTipo","mapaDistrito"].includes(e.target.id))dibujaMapa();});
 for(const id of ["fDistrito","fBloque"])$(id).addEventListener("change",()=>{pinta();scrollTo(0,0);});
 $("fichero").addEventListener("change",async()=>{
   const f=$("fichero").files[0];if(!f)return;
@@ -485,6 +515,6 @@ $("mGuardar").addEventListener("click",()=>{
 });
 
 if(state.route.length)vista="ruta";
-aplicaTema();pinta();
+aplicaTema();pinta();if(vista==="mapa")setTimeout(dibujaMapa,100);
 </script>
 </body></html>
