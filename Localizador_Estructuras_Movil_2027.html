@@ -59,10 +59,11 @@ main{padding:12px}
 .marcas{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .marca{font-size:.88rem;font-weight:650;padding:3px 8px;border-radius:7px;background:var(--panel2)}
 .aviso{color:var(--naranja);background:var(--fondo-naranja)}
-.botones{display:flex;gap:8px;margin-top:11px}
+.botones{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
 .botones>*{flex:1;min-width:0}.botones>.ico{flex:none}
-/* Icono encima del nombre: caben tres botones con texto en cualquier móvil. */
-.tres>*{flex-direction:column;gap:3px;min-height:66px;padding:6px 2px;font-size:.95rem}
+/* Tres botones con texto por fila; si la letra es muy grande, pasan a la siguiente. */
+.tres{flex-wrap:wrap}
+.tres>*{flex:1 0 28%;min-width:max-content;flex-direction:column;gap:3px;min-height:66px;padding:6px 2px;font-size:.95rem}
 .hecho{background:var(--fondo-verde);border-color:var(--verde);color:var(--verde)}
 .vacio{text-align:center;padding:38px 16px;color:var(--suave)}
 .vacio p{margin:0 0 14px}
@@ -330,7 +331,7 @@ function vistaGuardadas(){
   return state.guardadas.map(g=>`<article class="tarjeta${g.id===state.actual?" enruta":""}"><h2>${esc(g.nombre)}</h2>
     <div class="meta">${n(g.codigos.length,"parada","paradas")} · <span class="mono">${largo(g.codigos).toFixed(1).replace(".",",")} km</span> en línea recta</div>
     <div class="meta mono">${g.codigos.slice(0,6).map(esc).join(" ")}${g.codigos.length>6?" …":""}</div>
-    <div class="botones tres"><button type="button" class="pri" data-act="carga" data-id="${g.id}">${icono("ruta")}Cargar</button><button type="button" data-act="renombra" data-id="${g.id}">${icono("lapiz")}Renombrar</button><button type="button" class="peligro" data-act="borra" data-id="${g.id}" aria-label="Eliminar ${esc(g.nombre)}">${icono("quita")}Eliminar</button></div></article>`).join("");
+    <div class="botones tres"><button type="button" class="pri" data-act="carga" data-id="${g.id}">${icono("ruta")}Cargar</button><button type="button" data-act="renombra" data-id="${g.id}">${icono("lapiz")}Nombre</button><button type="button" class="peligro" data-act="borra" data-id="${g.id}" aria-label="Eliminar ${esc(g.nombre)}">${icono("quita")}Eliminar</button></div></article>`).join("");
 }
 const resumen=s=>`${n(Object.keys(s.overrides).length,"llegada corregida","llegadas corregidas")} y ${n(s.guardadas.length,"ruta guardada","rutas guardadas")}`;
 function vistaMas(){
