@@ -149,7 +149,6 @@ const $ = id => document.getElementById(id);
 // La clave no debe cambiar: en ella están las correcciones ya guardadas en los móviles.
 const STORE_KEY = "localizador_estructuras_2027_v2";
 // Google Maps admite 3 puntos intermedios en navegadores móviles: 3 + destino = 4 paradas.
-const POR_TRAMO = Infinity;
 const POR_CODIGO = new Map(DATA.map(x=>[x.codigo,x]));
 const LISTA = [...DATA].sort((a,b)=>a.codigo.localeCompare(b.codigo,"es",{numeric:true}));
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -302,7 +301,7 @@ function vistaMapa(){
  return `<section class="tarjeta"><div class="fila"><b class="crece">Inventario cartográfico</b><span class="suave">${DATA.length} estructuras</span></div>
  <input id="mapaQ" type="search" placeholder="Buscar código o nombre" aria-label="Buscar en el mapa">
  <div class="rejilla"><select id="mapaTipo"><option value="">Todos los tipos</option>${filtros}</select><select id="mapaDistrito"><option value="">Todos los distritos</option>${[...new Set(DATA.map(x=>x.distrito))].sort().map(d=>`<option value="${esc(d)}">${esc(corto(d))}</option>`).join("")}</select></div>
- <div class="mapa-acciones"><button data-act="gpsMapa">Mi ubicación</button><button class="pri" data-act="anadeVisibles">Añadir visibles a ruta</button></div></section>
+ <div class="mapa-acciones"><button data-act="gpsMapa">Mi ubicación</button><button class="pri" data-act="ir" data-v="ruta">Editar ruta (${state.route.length})</button></div></section>
  <div id="mapaGeneral" aria-label="Mapa de estructuras"></div>
  <p class="meta">Toca un marcador para consultar la estructura y añadirla o quitarla de la ruta. Los puntos de la ruta aparecen numerados.</p>
  <button style="width:100%" data-act="ir" data-v="ruta">Ver ruta (${state.route.length})</button>`;
@@ -429,7 +428,7 @@ const ACCIONES={
   },
   guarda:()=>abreGuardar(),
   renombra:d=>abreGuardar(state.guardadas.find(g=>g.id===d.id)),
-  carga(d){const g=state.guardadas.find(x=>x.id===d.id);cambia(`«${g.nombre}» cargada.`,()=>{state.route=[...g.codigos];state.actual=g.id;vista="ruta";});scrollTo(0,0);},
+  carga(d){const g=state.guardadas.find(x=>x.id===d.id);cambia(`«${g.nombre}» cargada.`,()=>{state.route=[...g.codigos];state.actual=g.id;state.ejecucion={activa:false,visitadas:[],omitidas:[]};vista="ruta";});scrollTo(0,0);},
   borra(d){const g=state.guardadas.find(x=>x.id===d.id);cambia(`«${g.nombre}» eliminada.`,()=>{state.guardadas=state.guardadas.filter(x=>x!==g);if(state.actual===g.id)state.actual=null;});},
   inicia(){cambia("Ruta iniciada.",()=>{state.ejecucion={activa:true,visitadas:[],omitidas:[]};});},
   visitada(d){cambia(d.c+" marcada como visitada.",()=>{state.ejecucion.visitadas=codigos([...state.ejecucion.visitadas,d.c]);state.ejecucion.omitidas=state.ejecucion.omitidas.filter(c=>c!==d.c);});},
@@ -437,7 +436,6 @@ const ACCIONES={
   finaliza(){cambia("Ejecución finalizada.",()=>{state.ejecucion.activa=false;});},
   navegaSiguiente(){const c=state.route.find(c=>!state.ejecucion.visitadas.includes(c)&&!state.ejecucion.omitidas.includes(c));if(c)window.open(urlDestino(c),"_blank","noopener");},
   gpsMapa(){if(!mapaGeneral)return;posicion({enableHighAccuracy:true,timeout:15000,maximumAge:30000}).then(p=>{mapaGeneral.setView([p.coords.latitude,p.coords.longitude],15);mapaGeneral._userMoved=true;}).catch(()=>aviso("No se pudo obtener tu ubicación. Comprueba los permisos de Chrome."));},
-  anadeVisibles(){const q=plano($("mapaQ")?.value||""),t=$("mapaTipo")?.value||"",d=$("mapaDistrito")?.value||"";const cs=LISTA.filter(x=>(!q||TEXTO.get(x.codigo).includes(q))&&(!t||x.tipo===t)&&(!d||x.distrito===d)).map(x=>x.codigo);cambia(cs.length+" estructuras añadidas a la ruta.",()=>{state.route=codigos([...state.route,...cs]);});},
   mapa:d=>abreMapa(d.c),
   modo(d){state.modo=d.v;persist();aplicaTema();pinta();},
   exporta(){
