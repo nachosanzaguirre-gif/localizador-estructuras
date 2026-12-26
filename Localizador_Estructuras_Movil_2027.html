@@ -346,7 +346,7 @@ function vistaMas(){
   ${instalada?"":`<section class="tarjeta"><h2>Icono en el móvil</h2>${instalable?'<p class="meta">Abre la aplicación desde la pantalla de inicio, sin la barra de Chrome.</p><div class="botones"><button type="button" class="pri" data-act="instala">Instalar</button></div>':'<p class="meta">En Chrome, abre el menú ⋮ y elige «Añadir a pantalla de inicio».</p>'}</section>`}
   <section class="tarjeta"><h2>Pantalla</h2><div class="botones"><button type="button" class="${state.modo==="claro"?"hecho":""}" data-act="modo" data-v="claro" aria-pressed="${state.modo==="claro"}">${icono("sol")}Clara</button><button type="button" class="${state.modo==="oscuro"?"hecho":""}" data-act="modo" data-v="oscuro" aria-pressed="${state.modo==="oscuro"}">${icono("luna")}Oscura</button></div></section>
   <section class="tarjeta"><h2>Sobre las rutas</h2><p class="meta">El orden se calcula con distancias en línea recta. No tiene en cuenta sentidos de circulación ni tráfico. Cada tramo sale de tu posición en ese momento y necesita conexión.</p></section>
-  <section class="tarjeta fila acerca"><img src="icons/icono-192.png" width="72" height="72" alt=""><div class="crece"><h2>Acerca de</h2><p class="meta">Localizador de estructuras 2027<br>Autor: <b>Nacho</b></p></div></section>`;
+  <section class="tarjeta fila acerca"><img src="icons/icono-192.png" width="72" height="72" alt=""><div class="crece"><h2>Acerca de</h2><p class="meta">Localizador de estructuras 2027<br>Autor: <b>Nacho Sanz</b></p></div></section>`;
 }
 const VISTAS={lista:["Lista","Estructuras 2027",vistaLista],ruta:["Ruta","Ruta actual",vistaRuta],guardadas:["Guardadas","Rutas guardadas",vistaGuardadas],mas:["Más","Ajustes y copia",vistaMas]};
 function pinta(){
