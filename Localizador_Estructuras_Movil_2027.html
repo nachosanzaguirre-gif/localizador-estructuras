@@ -131,7 +131,7 @@ dialog::backdrop{background:#000a}
   <div id="lienzo"></div>
   <div class="zona pie">
     <div id="coordenadas" role="status"></div>
-    <div class="botones"><button type="button" id="mOriginal">Volver a la original</button><button type="button" id="gps">Estoy aquí</button><button type="button" class="pri" id="mGuardar">Guardar ubicación</button></div>
+    <div class="botones"><button type="button" id="mOriginal">Volver a la original</button><button type="button" id="gps">Estoy aquí</button><button type="button" class="pri" id="mGuardar">Marcar punto en el mapa</button></div>
   </div>
 </div></dialog>
 <input type="file" id="fichero" accept=".json,application/json" hidden>
@@ -435,11 +435,11 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();instalable=e;if(vi
 let mapa=null,marcador=null,codigoMapa=null,elegido=null;
 function textoMapa(t,alerta){$("coordenadas").textContent=t;$("coordenadas").classList.toggle("aviso",!!alerta);}
 function elige(lat,lon,texto,alerta){
-  elegido={lat,lon};marcador.setLatLng([lat,lon]);$("mGuardar").disabled=false;
+  elegido={lat,lon};marcador.setLatLng([lat,lon]);
   textoMapa(texto||`${lat.toFixed(6)}, ${lon.toFixed(6)}`,alerta);
 }
 function abreMapa(c){
-  codigoMapa=c;elegido=null;$("mOriginal").hidden=!state.overrides[c];$("mGuardar").disabled=true;$("mTitulo").textContent=`Ubicación de ${c}`;
+  codigoMapa=c;elegido=null;$("mOriginal").hidden=!state.overrides[c];$("mTitulo").textContent=`Ubicación de ${c}`;
   $("mapa").showModal();$("gps").disabled=!window.L;$("gps").textContent="Estoy aquí";
   if(!window.L){textoMapa("No se pudo cargar el mapa. Comprueba la conexión.",true);return;}
   const p=coords(POR_CODIGO.get(c));
@@ -473,7 +473,8 @@ $("mOriginal").addEventListener("click",()=>{
   cambia(`${c}: ubicación original.`,()=>{delete state.overrides[c];});
 });
 $("mGuardar").addEventListener("click",()=>{
-  if(!codigoMapa||!elegido)return;
+  if(!codigoMapa||!window.L)return;
+  if(!elegido){textoMapa("Primero toca el punto en el mapa o pulsa «Estoy aquí».",true);return;}
   const c=codigoMapa,p=elegido;$("mapa").close();
   cambia(`${c}: ubicación guardada.`,()=>{state.overrides[c]=p;});
 });
