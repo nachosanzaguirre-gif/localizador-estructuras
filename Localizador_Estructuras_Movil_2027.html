@@ -72,8 +72,6 @@ main{padding:12px}
 .tramo .cab .btn{width:100%;margin-top:9px;min-height:54px}
 .parada{padding:12px;border-top:1px solid var(--borde)}
 .num{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--cian);color:var(--sobre-cian);font-family:var(--mono);font-weight:750}
-.hecha .num{background:var(--verde);color:var(--fondo)}
-.hecha .nombre{color:var(--suave)}
 .parada .fila{align-items:flex-start}
 .rejilla{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 
@@ -175,7 +173,7 @@ const nuevoId = () => Date.now().toString(36)+Math.random().toString(36).slice(2
 
 // Acepta también los datos de la versión anterior y descarta lo que no sea válido.
 function normaliza(bruto){
-  const s=objeto(bruto), r={overrides:{},visitas:{},hechas:{},route:codigos(s.route),guardadas:[],actual:null,tema:s.tema==="claro"?"claro":"oscuro"};
+  const s=objeto(bruto), r={overrides:{},visitas:{},route:codigos(s.route),guardadas:[],actual:null,tema:s.tema==="claro"?"claro":"oscuro"};
   for(const [c,o] of Object.entries(objeto(s.overrides))){
     if(!POR_CODIGO.has(c)||!o||o.lat==null||o.lon==null)continue;
     const lat=+o.lat,lon=+o.lon;
@@ -186,8 +184,6 @@ function normaliza(bruto){
     const fecha=esFecha(v.fecha)?v.fecha:"",nota=typeof v.nota==="string"?v.nota.slice(0,2000):"";
     if(fecha||nota)r.visitas[c]={fecha,nota};
   }
-  // hechas: parada de la ruta actual -> fecha de visita que tenía antes de marcarla.
-  for(const [c,f] of Object.entries(objeto(s.hechas)))if(r.route.includes(c))r.hechas[c]=esFecha(f)?f:"";
   const ids=new Set();
   for(const g of Array.isArray(s.guardadas)?s.guardadas:[]){
     const cs=codigos(g&&g.codigos),nombre=String((g&&g.nombre)||"").trim().slice(0,60);
@@ -330,19 +326,18 @@ function vistaLista(){
 function vistaRuta(){
   const r=state.route;
   if(!r.length)return `<div class="vacio"><p>Todavía no hay paradas. Añádelas desde la lista o carga una ruta guardada.</p><button type="button" class="pri" data-act="ir" data-v="lista">Ver la lista</button></div>`;
-  const hechas=r.filter(c=>c in state.hechas).length,g=state.guardadas.find(x=>x.id===state.actual);
-  let h=`<div class="barra">${g?`<h2>${esc(g.nombre)}</h2>`:""}<span class="suave"><b class="mono">${hechas}/${r.length}</b> hechas · <b class="mono">${largo(r).toFixed(1).replace(".",",")} km</b> en línea recta</span></div>
-    <div class="rejilla"><button type="button" class="pri" data-act="ordena" ${ocupado||r.length-hechas<2?"disabled":""}>${ocupado?"Buscando posición…":"Ordenar por cercanía"}</button><button type="button" data-act="guarda">Guardar ruta</button></div>`;
+  const g=state.guardadas.find(x=>x.id===state.actual);
+  let h=`<div class="barra">${g?`<h2>${esc(g.nombre)}</h2>`:""}<span class="suave"><b class="mono">${r.length}</b> ${r.length===1?"parada":"paradas"} · <b class="mono">${largo(r).toFixed(1).replace(".",",")} km</b> en línea recta</span></div>
+    <div class="rejilla"><button type="button" class="pri" data-act="ordena" ${ocupado||r.length<2?"disabled":""}>${ocupado?"Buscando posición…":"Ordenar por cercanía"}</button><button type="button" data-act="guarda">Guardar ruta</button></div>`;
   for(let t=0;t*POR_TRAMO<r.length;t++){
-    const cs=r.slice(t*POR_TRAMO,(t+1)*POR_TRAMO),faltan=cs.filter(c=>!(c in state.hechas));
+    const cs=r.slice(t*POR_TRAMO,(t+1)*POR_TRAMO);
     h+=`<section class="tramo"><div class="cab"><h3>Tramo ${t+1} <span class="suave">· ${n(cs.length,"parada","paradas")}</span></h3>
-      ${faltan.length?`<a class="btn pri" href="${esc(urlMaps(faltan))}" target="_blank" rel="noopener">${icono("ir")}Abrir tramo ${t+1} en Maps</a>`:'<div class="marcas"><span class="marca ok">Tramo completado</span></div>'}</div>`;
+      <a class="btn pri" href="${esc(urlMaps(cs))}" target="_blank" rel="noopener">${icono("ir")}Abrir tramo ${t+1} en Maps</a></div>`;
     cs.forEach((c,k)=>{
-      const x=POR_CODIGO.get(c),i=t*POR_TRAMO+k,e=esc(c),ok=c in state.hechas;
-      h+=`<div class="parada${ok?" hecha":""}"><div class="fila"><span class="num">${i+1}</span><div class="crece"><div class="codigo">${e}</div><div class="nombre">${esc(x.nombre)}</div><div class="meta">${esc(corto(x.distrito))}</div>${marcas(x)}</div>
+      const x=POR_CODIGO.get(c),i=t*POR_TRAMO+k,e=esc(c);
+      h+=`<div class="parada"><div class="fila"><span class="num">${i+1}</span><div class="crece"><div class="codigo">${e}</div><div class="nombre">${esc(x.nombre)}</div><div class="meta">${esc(corto(x.distrito))}</div>${marcas(x)}</div>
         <button type="button" class="ico peligro" data-act="quita" data-c="${e}" aria-label="Quitar ${e} de la ruta">${icono("quita")}</button></div>
-        <div class="botones"><button type="button" data-act="hecha" data-c="${e}" aria-pressed="${ok}">${ok?"Hecha ✓":"Marcar hecha"}</button>
-        <a class="btn ico" href="${esc(urlMaps([c]))}" target="_blank" rel="noopener" aria-label="Navegar a ${e}">${icono("ir")}</a>
+        <div class="botones"><a class="btn" href="${esc(urlMaps([c]))}" target="_blank" rel="noopener" aria-label="Navegar a ${e}">${icono("ir")}Navegar</a>
         <button type="button" class="ico" data-act="sube" data-c="${e}" aria-label="Subir ${e}" ${i?"":"disabled"}>${icono("sube")}</button>
         <button type="button" class="ico" data-act="baja" data-c="${e}" aria-label="Bajar ${e}" ${i<r.length-1?"":"disabled"}>${icono("baja")}</button></div></div>`;
     });
@@ -385,7 +380,7 @@ $("tema").addEventListener("click",()=>{state.tema=state.tema==="claro"?"oscuro"
 
 /* ---------- Acciones ---------- */
 function mueve(c,d){const i=state.route.indexOf(c),j=i+d;if(i<0||j<0||j>=state.route.length)return;[state.route[i],state.route[j]]=[state.route[j],state.route[i]];}
-function quita(c){state.route=state.route.filter(v=>v!==c);delete state.hechas[c];if(!state.route.length)state.actual=null;}
+function quita(c){state.route=state.route.filter(v=>v!==c);if(!state.route.length)state.actual=null;}
 let renombrando=null,copia=null;
 function abreGuardar(g){
   renombrando=g||null;
@@ -418,24 +413,17 @@ const ACCIONES={
   quita:d=>cambia(`${d.c} fuera de la ruta.`,()=>quita(d.c)),
   sube:d=>cambia("",()=>mueve(d.c,-1)),
   baja:d=>cambia("",()=>mueve(d.c,1)),
-  hecha:d=>cambia("",()=>{
-    if(d.c in state.hechas){ponVisita(d.c,{fecha:state.hechas[d.c]});delete state.hechas[d.c];}
-    else{state.hechas[d.c]=fecha(d.c);ponVisita(d.c,{fecha:hoy()});}
-  }),
-  vacia:()=>cambia("Ruta vaciada.",()=>{state.route=[];state.hechas={};state.actual=null;}),
+  vacia:()=>cambia("Ruta vaciada.",()=>{state.route=[];state.actual=null;}),
   async ordena(){
     ocupado=true;pinta();
     let desde=null;
     try{const p=await posicion({enableHighAccuracy:false,timeout:10000,maximumAge:60000});desde={lat:p.coords.latitude,lon:p.coords.longitude};}catch(e){}
     ocupado=false;
-    cambia(desde?"Ruta ordenada desde tu posición.":"Ordenada sin tu posición: no se pudo obtener.",()=>{
-      const h=state.route.filter(c=>c in state.hechas),f=state.route.filter(c=>!(c in state.hechas));
-      state.route=[...h,...ordena(f,desde)];
-    });
+    cambia(desde?"Ruta ordenada desde tu posición.":"Ordenada sin tu posición: no se pudo obtener.",()=>{state.route=ordena(state.route,desde);});
   },
   guarda:()=>abreGuardar(),
   renombra:d=>abreGuardar(state.guardadas.find(g=>g.id===d.id)),
-  carga(d){const g=state.guardadas.find(x=>x.id===d.id);cambia(`«${g.nombre}» cargada.`,()=>{state.route=[...g.codigos];state.hechas={};state.actual=g.id;vista="ruta";});scrollTo(0,0);},
+  carga(d){const g=state.guardadas.find(x=>x.id===d.id);cambia(`«${g.nombre}» cargada.`,()=>{state.route=[...g.codigos];state.actual=g.id;vista="ruta";});scrollTo(0,0);},
   borra(d){const g=state.guardadas.find(x=>x.id===d.id);cambia(`«${g.nombre}» eliminada.`,()=>{state.guardadas=state.guardadas.filter(x=>x!==g);if(state.actual===g.id)state.actual=null;});},
   hoy:d=>cambia("",()=>ponVisita(d.c,{fecha:hoy()})),
   original:d=>cambia("Llegada original restaurada.",()=>{delete state.overrides[d.c];}),
